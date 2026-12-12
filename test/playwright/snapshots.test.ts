@@ -60,6 +60,11 @@ test.describe('generate snapshots', () => {
         }
 
         test(example.preview_path, async ({page}) => {
+          test.slow(
+            example.preview_path === 'primer/alpha/dialog/scroll_container',
+            'Capturing and comparing two full-height screenshots across all themes takes longer on CI.',
+          )
+
           await page.goto(`/rails/view_components/${example.preview_path}?theme=all`)
           const defaultScreenshot = await page.locator('#component-preview').screenshot({animations: 'disabled'})
           expect(defaultScreenshot).toMatchSnapshot([example.preview_path, 'default.png'])
