@@ -338,7 +338,7 @@ class IntegrationOpenProjectKeybindingHintTest < System::TestCase
 
     selector = ".ActionListItem--danger [data-kbd-chord]"
     before = chord_background(selector)
-    x, y = find(".ActionListItem--danger .ActionListContent").native.node.find_position
+    x, y = find(".ActionListItem--danger .ActionListContent").native.node.pinpoint
     mouse = page.driver.browser.mouse
     mouse.move(x: x, y: y).down
     after = chord_background(selector)
