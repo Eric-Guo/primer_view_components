@@ -67,6 +67,7 @@ lint:
     - pnpm --dir demo install --frozen-lockfile --ignore-scripts --store-dir "$PNPM_STORE_DIR"
 
 ruby:
+  timeout: 90 minutes
   extends: .ruby_tests
   variables:
     BUNDLE_CACHE_PREFIX: cimg-ruby
