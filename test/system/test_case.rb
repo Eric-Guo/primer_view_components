@@ -83,48 +83,30 @@ module System
     def assert_accessible(excludes: nil)
       excludes ||= Set.new(Primer::Accessibility.axe_rules_to_skip(flatten: true))
 
-      axe_exists = driver.evaluate_async_script <<~JS
-        const callback = arguments[arguments.length - 1];
-        callback(!!window.axe)
-      JS
+      axe_exists = driver.evaluate_script("!!window.axe")
 
-      results = driver.evaluate_async_script <<~JS
-        const callback = arguments[arguments.length - 1];
-        #{File.read('node_modules/axe-core/axe.min.js') unless axe_exists}
-        #{File.read('node_modules/@github/axe-github/dist/configure-browser/configure-browser.js') unless axe_exists}
-        // Remove cyclic references
-        // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Cyclic_object_value#examples
-        const getCircularReplacer = () => {
-          const seen = new WeakSet();
-          return (key, value) => {
-            if (typeof value === "object" && value !== null) {
-              if (seen.has(value)) {
-                return;
-              }
-              seen.add(value);
-            }
-            return value;
-          };
-        };
-        const excludedRulesConfig = {};
-        for (const rule of [#{excludes.map { |id| "'#{id}'" }.join(', ')}]) {
-          excludedRulesConfig[rule] = { enabled: false };
-        }
-        const options = {
-          elementRef: true,
-          resultTypes: ['violations'],
-          rules: {
-            ...excludedRulesConfig
+      # Cuprite uses Capybara's wait time for async scripts. Large trees can
+      # take longer to audit than the default two seconds on CI.
+      results = using_wait_time(30) do
+        driver.evaluate_async_script <<~JS
+          const callback = arguments[arguments.length - 1];
+          #{File.read('node_modules/axe-core/axe.min.js') unless axe_exists}
+          #{File.read('node_modules/@github/axe-github/dist/configure-browser/configure-browser.js') unless axe_exists}
+          const rules = {};
+          for (const rule of [#{excludes.map { |id| "'#{id}'" }.join(', ')}]) {
+            rules[rule] = { enabled: false };
           }
-        }
-        axe.run(document.body, options).then(res => JSON.parse(JSON.stringify(res, getCircularReplacer()))).then(callback);
-      JS
+          axe.run(document.body, { resultTypes: ['violations'], rules }).then(
+            ({ violations }) => callback({ violations }),
+            error => callback({ error: String(error) })
+          );
+        JS
+      end
 
-      violations = results["violations"]
+      raise results["error"] if results["error"]
 
-      message = format_accessibility_errors(violations)
-
-      assert violations.size.zero?, message
+      violations = results.fetch("violations")
+      assert violations.empty?, format_accessibility_errors(violations)
     end
 
     # Capybara Overrides to run accessibility checks when UI changes.
